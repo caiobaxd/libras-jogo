@@ -1,0 +1,1001 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Libras: Tempo & Calendário - Projeto de Extensão</title>
+    <!-- Tailwind CSS para estilização responsiva -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Fonte Inter para leitura limpa e acessível -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- Ícones Lucide -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <style>
+        :root {
+            --azul-institucional: #004A8D;
+            --azul-destaque: #0072CE;
+            --azul-claro-bg: #F0F6FC;
+            --azul-borda: #D0E2F5;
+            --branco: #FFFFFF;
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: var(--azul-claro-bg);
+            color: #1E293B;
+            -webkit-tap-highlight-color: transparent;
+            user-select: none;
+        }
+
+        /* Animações suaves */
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        @keyframes pulseSuccess {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.04); }
+            100% { transform: scale(1); }
+        }
+
+        @keyframes shakeError {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-6px); }
+            75% { transform: translateX(6px); }
+        }
+
+        .animate-fade-in {
+            animation: fadeIn 0.35s ease-out forwards;
+        }
+
+        .animate-success {
+            animation: pulseSuccess 0.4s ease-in-out;
+        }
+
+        .animate-error {
+            animation: shakeError 0.35s ease-in-out;
+        }
+
+        /* Estilização dos cartões interativos */
+        .game-card {
+            transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+            touch-action: manipulation;
+        }
+
+        .game-card:active:not(:disabled) {
+            transform: scale(0.97);
+        }
+
+        .card-selected {
+            border-color: #0072CE !important;
+            background-color: #E0F0FF !important;
+            box-shadow: 0 0 0 3px rgba(0, 114, 206, 0.25);
+        }
+
+        .card-matched {
+            border-color: #16A34A !important;
+            background-color: #DCFCE7 !important;
+            color: #15803D !important;
+            opacity: 0.75;
+            cursor: default;
+        }
+
+        .card-error {
+            border-color: #DC2626 !important;
+            background-color: #FEE2E2 !important;
+        }
+
+        /* Scrollbar discreta */
+        ::-webkit-scrollbar {
+            width: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #CBD5E1;
+            border-radius: 999px;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col items-center justify-between">
+
+    <!-- =====================================================================
+         CABEÇALHO INSTITUCIONAL (Sempre visível)
+         ===================================================================== -->
+    <header class="w-full bg-[#004A8D] text-white shadow-md sticky top-0 z-30">
+        <div class="max-w-lg mx-auto px-4 py-3 flex items-center justify-between">
+            <div class="flex items-center gap-2.5">
+                <div class="bg-white/15 p-2 rounded-xl backdrop-blur-sm">
+                    <i data-lucide="hand" class="w-5 h-5 text-white"></i>
+                </div>
+                <div>
+                    <!-- EDITE AQUI O TÍTULO NO CABEÇALHO SE DESEJAR -->
+                    <h1 id="header-title" class="font-bold text-sm sm:text-base leading-tight tracking-tight">Libras: Tempo & Calendário</h1>
+                    <p class="text-[11px] text-blue-200 font-medium">Disciplina de Libras • Projeto de Extensão</p>
+                </div>
+            </div>
+
+            <!-- Controle do Modo Desafio (Oculta o texto do sinal quando vocês colocarem as fotos/vídeos) -->
+            <button id="btn-modo-desafio" onclick="alternarModoDesafio()" title="Ative quando inserir as fotos/GIFs para testar sem ler o nome do sinal" class="flex items-center gap-1.5 bg-white/10 hover:bg-white/20 active:bg-white/25 border border-white/25 rounded-full px-3 py-1.5 text-xs font-medium transition">
+                <i id="icon-desafio" data-lucide="eye" class="w-3.5 h-3.5"></i>
+                <span id="label-desafio">Rótulos: ON</span>
+            </button>
+        </div>
+
+        <!-- Barra de Progresso das Fases -->
+        <div id="progress-container" class="hidden w-full bg-[#003666] h-1.5">
+            <div id="progress-bar" class="bg-[#38BDF8] h-full transition-all duration-500" style="width: 25%"></div>
+        </div>
+    </header>
+
+    <!-- =====================================================================
+         ÁREA PRINCIPAL DO APLICATIVO
+         ===================================================================== -->
+    <main class="w-full max-w-lg mx-auto flex-1 flex flex-col px-4 py-5">
+
+        <!-- 1. TELA INICIAL -->
+        <section id="screen-start" class="flex-1 flex flex-col justify-between animate-fade-in">
+            <div class="bg-white rounded-3xl shadow-sm border border-[#D0E2F5] p-6 text-center space-y-5 my-auto">
+                <!-- Ilustração / Emblema Azul e Branco -->
+                <div class="mx-auto w-20 h-20 rounded-2xl bg-gradient-to-br from-[#004A8D] to-[#0072CE] flex items-center justify-center shadow-lg shadow-blue-900/15">
+                    <i data-lucide="calendar-days" class="w-10 h-10 text-white"></i>
+                </div>
+
+                <div class="space-y-2">
+                    <span class="inline-block bg-blue-50 text-[#004A8D] border border-blue-200 text-xs font-semibold px-3 py-1 rounded-full">
+                        Projeto de Extensão • Cultura Surda
+                    </span>
+                    <!-- EDITE AQUI O NOME DEFINITIVO DO SEU JOGO -->
+                    <h2 id="start-game-title" class="text-2xl sm:text-3xl font-extrabold text-[#004A8D] tracking-tight">
+                        Libras: Tempo & Calendário
+                    </h2>
+                    <p class="text-sm text-slate-600 leading-relaxed">
+                        Aprenda e pratique os sinais dos <strong>Dias da Semana</strong> e dos <strong>Meses do Ano</strong> na Língua Brasileira de Sinais de forma interativa!
+                    </p>
+                </div>
+
+                <!-- Resumo das 4 Fases -->
+                <div class="bg-[#F8FAFC] rounded-2xl p-4 text-left border border-slate-200/80 space-y-2.5">
+                    <p class="text-xs font-bold uppercase tracking-wider text-[#004A8D]">Como funciona o desafio:</p>
+                    <div class="grid grid-cols-1 gap-2 text-xs text-slate-700">
+                        <div class="flex items-center gap-2.5">
+                            <span class="w-6 h-6 rounded-lg bg-[#004A8D] text-white font-bold flex items-center justify-center shrink-0">1</span>
+                            <span><strong>Associação:</strong> Conecte os sinais aos dias da semana.</span>
+                        </div>
+                        <div class="flex items-center gap-2.5">
+                            <span class="w-6 h-6 rounded-lg bg-[#004A8D] text-white font-bold flex items-center justify-center shrink-0">2</span>
+                            <span><strong>Ordem Cronológica:</strong> Organize a semana de Domingo a Sábado.</span>
+                        </div>
+                        <div class="flex items-center gap-2.5">
+                            <span class="w-6 h-6 rounded-lg bg-[#0072CE] text-white font-bold flex items-center justify-center shrink-0">3</span>
+                            <span><strong>Associação:</strong> Relacione os sinais aos meses do ano.</span>
+                        </div>
+                        <div class="flex items-center gap-2.5">
+                            <span class="w-6 h-6 rounded-lg bg-[#0072CE] text-white font-bold flex items-center justify-center shrink-0">4</span>
+                            <span><strong>Ordem Cronológica:</strong> Ordene os meses na sequência certa.</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Aviso amigável sobre o Modo Rótulos -->
+                <div class="flex items-start gap-2.5 text-left bg-blue-50/80 border border-blue-100 rounded-xl p-3 text-xs text-[#004A8D]">
+                    <i data-lucide="info" class="w-4 h-4 shrink-0 mt-0.5 text-[#0072CE]"></i>
+                    <p>
+                        <strong>Dica:</strong> Você pode ocultar o nome escrito nos cartões tocando em <em>"Rótulos: ON"</em> no topo da tela para testar sua memória visual!
+                    </p>
+                </div>
+
+                <button onclick="iniciarJogo()" class="w-full py-4 px-6 bg-[#004A8D] hover:bg-[#00386B] active:bg-[#002B52] text-white font-bold text-base rounded-2xl shadow-lg shadow-blue-900/20 flex items-center justify-center gap-2 transition transform active:scale-[0.99]">
+                    <span>Começar Jogo</span>
+                    <i data-lucide="arrow-right" class="w-5 h-5"></i>
+                </button>
+            </div>
+        </section>
+
+        <!-- 2. TELA DO JOGO (FASES 1 A 4) -->
+        <section id="screen-game" class="hidden flex-1 flex flex-col space-y-4 animate-fade-in">
+            <!-- Cabeçalho da Fase Atual -->
+            <div class="bg-white rounded-2xl p-4 shadow-sm border border-[#D0E2F5] flex items-center justify-between">
+                <div>
+                    <div class="flex items-center gap-2">
+                        <span id="phase-badge" class="bg-[#004A8D] text-white text-[11px] font-bold px-2.5 py-0.5 rounded-full">FASE 1 DE 4</span>
+                        <span id="phase-type-badge" class="bg-blue-50 text-[#0072CE] text-[11px] font-semibold px-2.5 py-0.5 rounded-full border border-blue-200">Associação</span>
+                    </div>
+                    <h2 id="phase-title" class="text-lg font-extrabold text-slate-800 mt-1">Dias da Semana</h2>
+                    <p id="phase-instruction" class="text-xs text-slate-500 mt-0.5">Toque em um sinal em Libras e depois no dia correspondente.</p>
+                </div>
+                <div class="text-right shrink-0 pl-2">
+                    <span class="text-[11px] font-semibold text-slate-400 block">PONTOS</span>
+                    <span id="score-display" class="text-xl font-extrabold text-[#004A8D]">0</span>
+                </div>
+            </div>
+
+            <!-- Banner Rápido de Dica de Sinal ao acertar um par na Fase de Associação -->
+            <div id="inline-tip-banner" class="hidden bg-white border-l-4 border-[#0072CE] rounded-xl p-3 shadow-sm animate-fade-in">
+                <div class="flex items-start gap-2.5">
+                    <div class="bg-blue-100 text-[#004A8D] p-1.5 rounded-lg shrink-0 mt-0.5">
+                        <i data-lucide="lightbulb" class="w-4 h-4"></i>
+                    </div>
+                    <div class="text-xs">
+                        <p id="inline-tip-title" class="font-bold text-[#004A8D]">Dica de Execução do Sinal</p>
+                        <p id="inline-tip-text" class="text-slate-600 mt-0.5 leading-relaxed"></p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- CONTAINER DINÂMICO DO TABULEIRO (Associação ou Ordem Cronológica) -->
+            <div id="board-container" class="flex-1 flex flex-col justify-center">
+                <!-- Preenchido via JavaScript -->
+            </div>
+        </section>
+
+        <!-- 3. TELA FINAL / VITÓRIA -->
+        <section id="screen-end" class="hidden flex-1 flex flex-col justify-between animate-fade-in">
+            <div class="bg-white rounded-3xl shadow-sm border border-[#D0E2F5] p-6 text-center space-y-5 my-auto">
+                <div class="mx-auto w-20 h-20 rounded-full bg-blue-50 border-4 border-[#0072CE] flex items-center justify-center">
+                    <i data-lucide="award" class="w-10 h-10 text-[#004A8D]"></i>
+                </div>
+
+                <div class="space-y-1">
+                    <span class="text-xs font-bold uppercase tracking-wider text-[#0072CE]">Parabéns! Missão Concluída</span>
+                    <h2 class="text-2xl font-extrabold text-[#004A8D]">Você dominou o Calendário em Libras!</h2>
+                    <p class="text-sm text-slate-600">Pontuação Final: <strong id="final-score" class="text-[#004A8D] text-base">0</strong> pontos</p>
+                </div>
+
+                <!-- Resumo de Curiosidades da Cultura Surda -->
+                <div class="bg-[#F0F6FC] rounded-2xl p-4 text-left border border-[#D0E2F5] space-y-3">
+                    <div class="flex items-center gap-2 text-[#004A8D]">
+                        <i data-lucide="book-open" class="w-4 h-4"></i>
+                        <h3 class="text-xs font-bold uppercase tracking-wider">O que aprendemos sobre a Cultura Surda</h3>
+                    </div>
+                    <ul id="summary-curiosities" class="space-y-2 text-xs text-slate-700 leading-relaxed list-disc pl-4">
+                        <!-- Preenchido com as curiosidades das fases -->
+                    </ul>
+                </div>
+
+                <!-- Créditos do Projeto de Extensão -->
+                <div class="border-t border-slate-200 pt-4 text-center space-y-1">
+                    <p class="text-xs font-bold text-[#004A8D]">Projeto de Extensão • Disciplina de Libras</p>
+                    <!-- EDITE AQUI OS NOMES DOS INTEGRANTES DA SUA EQUIPE -->
+                    <p class="text-[11px] text-slate-500">
+                        Desenvolvido pela equipe: <strong>[Insira os nomes da equipe aqui]</strong>
+                    </p>
+                </div>
+
+                <button onclick="reiniciarJogo()" class="w-full py-4 px-6 bg-[#004A8D] hover:bg-[#00386B] text-white font-bold text-base rounded-2xl shadow-lg shadow-blue-900/20 flex items-center justify-center gap-2 transition">
+                    <i data-lucide="rotate-ccw" class="w-5 h-5"></i>
+                    <span>Jogar Novamente</span>
+                </button>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- =====================================================================
+         MODAL EDUCATIVO ENTRE FASES (Dica do Sinal + Curiosidade sobre Libras)
+         ===================================================================== -->
+    <div id="feedback-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-4">
+        <div class="bg-white w-full max-w-md rounded-3xl shadow-2xl border border-[#D0E2F5] overflow-hidden animate-fade-in">
+            <!-- Topo Azul -->
+            <div class="bg-gradient-to-r from-[#004A8D] to-[#0072CE] px-6 py-4 text-white flex items-center justify-between">
+                <div class="flex items-center gap-2.5">
+                    <div class="bg-white/20 p-1.5 rounded-xl">
+                        <i data-lucide="sparkles" class="w-5 h-5 text-white"></i>
+                    </div>
+                    <div>
+                        <p class="text-[11px] uppercase tracking-wider text-blue-100 font-semibold">Fase Concluída!</p>
+                        <h3 id="modal-phase-name" class="font-bold text-base">Excelente trabalho!</h3>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Conteúdo Educativo -->
+            <div class="p-6 space-y-4">
+                <!-- Bloco 1: Dica Prática de Libras -->
+                <div class="bg-blue-50/90 border border-blue-200 rounded-2xl p-4 space-y-1.5">
+                    <div class="flex items-center gap-2 text-[#004A8D] font-bold text-xs uppercase tracking-wide">
+                        <i data-lucide="hand-metal" class="w-4 h-4 text-[#0072CE]"></i>
+                        <span>Dica sobre os Sinais</span>
+                    </div>
+                    <p id="modal-dica-texto" class="text-xs sm:text-sm text-slate-700 leading-relaxed"></p>
+                </div>
+
+                <!-- Bloco 2: Curiosidade sobre Cultura Surda e Libras -->
+                <div class="bg-slate-50 border border-slate-200 rounded-2xl p-4 space-y-1.5">
+                    <div class="flex items-center gap-2 text-[#004A8D] font-bold text-xs uppercase tracking-wide">
+                        <i data-lucide="heart-handshake" class="w-4 h-4 text-[#0072CE]"></i>
+                        <span>Você Sabia? (Cultura & Libras)</span>
+                    </div>
+                    <p id="modal-curiosidade-texto" class="text-xs sm:text-sm text-slate-700 leading-relaxed"></p>
+                </div>
+
+                <button id="btn-next-phase" onclick="avancarFase()" class="w-full py-3.5 px-5 bg-[#004A8D] hover:bg-[#00386B] text-white font-bold text-sm sm:text-base rounded-2xl shadow-md flex items-center justify-center gap-2 transition">
+                    <span>Continuar para Próxima Fase</span>
+                    <i data-lucide="chevron-right" class="w-5 h-5"></i>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- =====================================================================
+         RODAPÉ DISCRETO
+         ===================================================================== -->
+    <footer class="w-full text-center py-3 px-4 text-[11px] text-slate-500">
+        Projeto de Extensão Universitária • Difusão da Cultura Surda e Libras<br>
+        <span class="text-slate-400">Sinais: Acervo INES • Disciplina de Libras</span>
+    </footer>
+
+    <!-- =====================================================================
+         LÓGICA DO JOGO E CONFIGURAÇÃO DE MÍDIAS (FÁCIL DE EDITAR)
+         ===================================================================== -->
+    <script>
+        /**
+         * =========================================================================
+         * ÁREA DE CONFIGURAÇÃO DA EQUIPE (MÍDIAS CONECTADAS À PASTA 'videos/')
+         * =========================================================================
+         * - Os vídeos disponíveis já apontam para 'videos/<nome>.mp4'.
+         * - Junho está configurado como 'videos/junho.gif'.
+         * - Terça-feira está vazia ('') aguardando o arquivo.
+         * - Caso algum mês ainda não tenha sido enviado ao GitHub, o sistema de
+         *   fallback exibe o cartão visual estilizado automaticamente sem quebrar.
+         */
+
+        const CONFIG_PROJETO = {
+            nomeDoJogo: "Libras: Tempo & Calendário", // Altere aqui quando decidir o nome final!
+            mostrarRotulosPorPadrao: true // Mude para false se quiser que o texto já comece oculto
+        };
+
+        const DADOS_SINAIS = {
+            dias: [
+                {
+                    id: "domingo",
+                    nome: "Domingo",
+                    ordem: 1,
+                    midiaUrl: "videos/domingo.mp4",
+                    dicaSinal: "Configuração de mão em 'D' fazendo um movimento circular suave à frente do rosto ou espaço neutro."
+                },
+                {
+                    id: "segunda",
+                    nome: "Segunda-feira",
+                    ordem: 2,
+                    midiaUrl: "videos/segunda.mp4",
+                    dicaSinal: "Mão configurada com dois dedos estendidos (como o número 2) tocando lateralmente a têmpora."
+                },
+                {
+                    id: "terca",
+                    nome: "Terça-feira",
+                    ordem: 3,
+                    midiaUrl: "videos/terca.mp4", // Exibirá o cartão visual até você subir o arquivo
+                    dicaSinal: "Mão configurada com três dedos estendidos (número 3) tocando suavemente a lateral da têmpora."
+                },
+                {
+                    id: "quarta",
+                    nome: "Quarta-feira",
+                    ordem: 4,
+                    midiaUrl: "videos/quarta.mp4",
+                    dicaSinal: "Mão configurada com quatro dedos estendidos (número 4) tocando a têmpora, seguindo a sequência numérica."
+                },
+                {
+                    id: "quinta",
+                    nome: "Quinta-feira",
+                    ordem: 5,
+                    midiaUrl: "videos/quinta.mp4",
+                    dicaSinal: "Configuração em '5' (ou letra Q dependendo da variação regional) tocando a região próxima à têmpora."
+                },
+                {
+                    id: "sexta",
+                    nome: "Sexta-feira",
+                    ordem: 6,
+                    midiaUrl: "videos/sexta.mp4",
+                    dicaSinal: "Dedo indicador dobrado em formato de 'gancho' (letra X) passando suavemente na bochecha (referência ao peixe/anzol)."
+                },
+                {
+                    id: "sabado",
+                    nome: "Sábado",
+                    ordem: 7,
+                    midiaUrl: "videos/sabado.mp4",
+                    dicaSinal: "Mão fechada em 'S' à frente da boca abrindo e fechando (movimento repetitivo, associado ao descanso/comer)."
+                }
+            ],
+            meses: [
+                {
+                    id: "janeiro",
+                    nome: "Janeiro",
+                    ordem: 1,
+                    midiaUrl: "videos/janeiro.mp4",
+                    dicaSinal: "Soletração rítmica 'J-A-N' ou sinal específico regional feito com a letra 'J' no espaço neutro."
+                },
+                {
+                    id: "fevereiro",
+                    nome: "Fevereiro",
+                    ordem: 2,
+                    midiaUrl: "videos/fevereiro.mp4",
+                    dicaSinal: "Muitas regiões utilizam o sinal associado ao Carnaval (mãos próximas ao rosto/olhos) ou a soletração 'F-E-V'."
+                },
+                {
+                    id: "marco",
+                    nome: "Março",
+                    ordem: 3,
+                    midiaUrl: "videos/marco.mp4",
+                    dicaSinal: "Soletração rítmica 'M-A-R-Ç-O' com movimento fluido das mãos no espaço de sinalização."
+                },
+                {
+                    id: "abril",
+                    nome: "Abril",
+                    ordem: 4,
+                    midiaUrl: "videos/abril.mp4",
+                    dicaSinal: "Soletração rítmica 'A-B-R-I-L' ou sinal histórico que remete à gola/forca (Tiradentes)."
+                },
+                {
+                    id: "maio",
+                    nome: "Maio",
+                    ordem: 5,
+                    midiaUrl: "videos/maio.mp4",
+                    dicaSinal: "Soletração rítmica rápida 'M-A-I-O' com orientação da palma voltada para frente."
+                },
+                {
+                    id: "junho",
+                    nome: "Junho",
+                    ordem: 6,
+                    midiaUrl: "videos/junho.gif", // Formato GIF conforme enviado ao repositório
+                    dicaSinal: "Sinal de fogueira/festa junina (mãos alternando para cima) ou soletração rítmica 'J-U-N-H-O'."
+                },
+                {
+                    id: "julho",
+                    nome: "Julho",
+                    ordem: 7,
+                    midiaUrl: "videos/julho.mp4",
+                    dicaSinal: "Soletração rítmica 'J-U-L-H-O' ou sinal regional feito com as letras J e L."
+                },
+                {
+                    id: "agosto",
+                    nome: "Agosto",
+                    ordem: 8,
+                    midiaUrl: "videos/agosto.mp4", // Exibirá o cartão visual até você subir o arquivo
+                    dicaSinal: "Configuração em 'A' deslizando suavemente no braço/ombro (sinal de gosto/agosto) ou soletração 'A-G-O'."
+                },
+                {
+                    id: "setembro",
+                    nome: "Setembro",
+                    ordem: 9,
+                    midiaUrl: "videos/setembro.mp4", // Exibirá o cartão visual até você subir o arquivo
+                    dicaSinal: "Mão em 'S' fazendo movimento de marcha/desfile (Independência) ou soletração 'S-E-T'. Setembro Azul é o mês da visibilidade surda!"
+                },
+                {
+                    id: "outubro",
+                    nome: "Outubro",
+                    ordem: 10,
+                    midiaUrl: "videos/outubro.mp4",
+                    dicaSinal: "Configuração de mão em 'O' realizando movimento circular no espaço neutro ou soletração 'O-U-T'."
+                },
+                {
+                    id: "novembro",
+                    nome: "Novembro",
+                    ordem: 11,
+                    midiaUrl: "videos/novembro.mp4",
+                    dicaSinal: "Configuração de mão em 'N' com leve movimento lateral ou soletração rítmica 'N-O-V'."
+                },
+                {
+                    id: "dezembro",
+                    nome: "Dezembro",
+                    ordem: 12,
+                    midiaUrl: "videos/dezembro.mp4",
+                    dicaSinal: "Sinal que remete à barba do Papai Noel (mão descendo do queixo) ou letra 'D' com movimento."
+                }
+            ]
+        };
+
+        /**
+         * CONFIGURAÇÃO DAS 4 FASES DO JOGO
+         */
+        const FASES = [
+            {
+                numero: 1,
+                tipo: "associacao",
+                titulo: "Dias da Semana (Parte 1)",
+                instrucao: "Toque em um cartão de sinal em Libras e depois no dia da semana correspondente.",
+                itens: DADOS_SINAIS.dias.slice(0, 5), // Domingo a Quinta (5 pares ideais para tela de celular)
+                dicaFase: "Nos dias da semana de Segunda a Quinta-feira, usamos os números ordinais/cardinais (2, 3, 4 e 5) tocando a lateral da têmpora!",
+                curiosidade: "A Libras NÃO é universal! Cada país possui sua própria língua de sinais (como a ASL nos EUA e a LGP em Portugal), com gramática e estrutura próprias."
+            },
+            {
+                numero: 2,
+                tipo: "ordem",
+                titulo: "Ordem da Semana",
+                instrucao: "Toque nos sinais na ordem cronológica correta: de Domingo até Sábado.",
+                itens: DADOS_SINAIS.dias, // Todos os 7 dias da semana
+                dicaFase: "Observe como Domingo (letra D circular), Sexta-feira (gancho na bochecha) e Sábado (mão em S na boca) fogem da regra numérica usada de segunda a quinta.",
+                curiosidade: "A Libras foi oficialmente reconhecida como meio legal de comunicação e expressão no Brasil pela Lei nº 10.436, de 24 de abril de 2002."
+            },
+            {
+                numero: 3,
+                tipo: "associacao",
+                titulo: "Meses do Ano (1º Semestre)",
+                instrucao: "Conecte cada sinal em Libras ao seu respectivo mês de Janeiro a Junho.",
+                itens: DADOS_SINAIS.meses.slice(0, 6), // Janeiro a Junho
+                dicaFase: "Muitos meses em Libras utilizam a 'soletração rítmica' (datilologia com ritmo e movimento próprio) ou sinais ligados a datas culturais, como o Carnaval em Fevereiro.",
+                curiosidade: "O alfabeto manual (datilologia) não é a Libras em si, mas um recurso usado para soletrar nomes próprios, palavras sem sinal específico ou empréstimos do português."
+            },
+            {
+                numero: 4,
+                tipo: "ordem",
+                titulo: "Ordem dos Meses (2º Semestre)",
+                instrucao: "Organize os sinais dos meses na sequência certa: de Julho até Dezembro.",
+                itens: DADOS_SINAIS.meses.slice(6, 12), // Julho a Dezembro
+                dicaFase: "Repare nos sinais icônicos e culturais: Setembro remete ao desfile cívico e Dezembro faz referência à barba do Papai Noel!",
+                curiosidade: "Por que o azul simboliza a Comunidade Surda? A cor azul (especialmente no 'Setembro Azul') representa o orgulho surdo, a resistência histórica e a luta pelos direitos linguísticos."
+            }
+        ];
+
+        // =========================================================================
+        // ESTADO GLOBAL DO JOGO E CONTROLES DE NAVEGAÇÃO
+        // =========================================================================
+        const estado = {
+            faseAtualIndex: 0,
+            pontuacao: 0,
+            mostrarRotulos: CONFIG_PROJETO.mostrarRotulosPorPadrao,
+            sinalSelecionado: null,
+            diaSelecionado: null,
+            paresEncontrados: [],
+            itensEmbaralhados: [],
+            sequenciaUsuario: []
+        };
+
+        window.onload = function () {
+            document.getElementById("header-title").textContent = CONFIG_PROJETO.nomeDoJogo;
+            document.getElementById("start-game-title").textContent = CONFIG_PROJETO.nomeDoJogo;
+            atualizarBotaoRotulos();
+            if (window.lucide) {
+                lucide.createIcons();
+            }
+        };
+
+        function alternarModoDesafio() {
+            estado.mostrarRotulos = !estado.mostrarRotulos;
+            atualizarBotaoRotulos();
+            if (!document.getElementById("screen-game").classList.contains("hidden")) {
+                renderizarFaseAtual();
+            }
+        }
+
+        function atualizarBotaoRotulos() {
+            const label = document.getElementById("label-desafio");
+            const icon = document.getElementById("icon-desafio");
+            if (label && icon) {
+                label.textContent = estado.mostrarRotulos ? "Rótulos: ON" : "Rótulos: OFF";
+                icon.setAttribute("data-lucide", estado.mostrarRotulos ? "eye" : "eye-off");
+                if (window.lucide) {
+                    lucide.createIcons();
+                }
+            }
+        }
+
+        function iniciarJogo() {
+            estado.pontuacao = 0;
+            atualizarPlacar();
+            document.getElementById("screen-start").classList.add("hidden");
+            document.getElementById("screen-end").classList.add("hidden");
+            document.getElementById("screen-game").classList.remove("hidden");
+            document.getElementById("progress-container").classList.remove("hidden");
+            carregarFase(0);
+        }
+
+        function reiniciarJogo() {
+            FASES.forEach(f => delete f._palavrasEmbaralhadas);
+            iniciarJogo();
+        }
+
+        function atualizarPlacar() {
+            document.getElementById("score-display").textContent = estado.pontuacao;
+        }
+
+        function carregarFase(index) {
+            estado.faseAtualIndex = index;
+            estado.sinalSelecionado = null;
+            estado.diaSelecionado = null;
+            estado.paresEncontrados = [];
+            estado.sequenciaUsuario = [];
+
+            const fase = FASES[index];
+            estado.itensEmbaralhados = embaralharArray([...fase.itens]);
+
+            // Oculta banner de dica inline ao iniciar nova fase
+            document.getElementById("inline-tip-banner").classList.add("hidden");
+
+            // Atualiza cabeçalho da fase e barra de progresso
+            document.getElementById("phase-badge").textContent = `FASE ${fase.numero} DE ${FASES.length}`;
+            document.getElementById("phase-type-badge").textContent = fase.tipo === "associacao" ? "Associação" : "Ordem Cronológica";
+            document.getElementById("phase-title").textContent = fase.titulo;
+            document.getElementById("phase-instruction").textContent = fase.instrucao;
+
+            const progresso = ((index + 1) / FASES.length) * 100;
+            document.getElementById("progress-bar").style.width = `${progresso}%`;
+
+            renderizarFaseAtual();
+        }
+
+        function renderizarFaseAtual() {
+            const fase = FASES[estado.faseAtualIndex];
+            const container = document.getElementById("board-container");
+            container.innerHTML = "";
+
+            if (fase.tipo === "associacao") {
+                renderizarTabuleiroAssociacao(fase, container);
+            } else {
+                renderizarTabuleiroOrdem(fase, container);
+            }
+
+            if (window.lucide) {
+                lucide.createIcons();
+            }
+        }
+
+        // =========================================================================
+        // RENDERIZAÇÃO DE MÍDIA / FALLBACK AUTOMÁTICO INTELIGENTE
+        // =========================================================================
+        function criarHtmlPlaceholderSinal(compacto = false) {
+            return `
+                <div class="w-full aspect-video bg-gradient-to-b from-[#F0F6FC] to-[#E1EFFC] rounded-xl border border-dashed border-[#0072CE]/50 flex flex-col items-center justify-center p-1.5 text-center">
+                    <div class="w-7 h-7 rounded-full bg-white shadow-xs flex items-center justify-center text-[#004A8D] mb-1">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 11V6a2 2 0 0 0-2-2a2 2 0 0 0-2 2"/><path d="M14 10V4a2 2 0 0 0-2-2a2 2 0 0 0-2 2v2"/><path d="M10 10.5V6a2 2 0 0 0-2-2a2 2 0 0 0-2 2v8"/><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/></svg>
+                    </div>
+                    <span class="text-[10px] font-semibold text-[#004A8D] leading-tight">
+                        Sinal em Libras
+                    </span>
+                </div>
+            `;
+        }
+
+        function aplicarFallbackMidia(elemento, compacto = false) {
+            const container = elemento.parentElement;
+            if (container) {
+                container.outerHTML = criarHtmlPlaceholderSinal(compacto);
+            }
+        }
+
+        function criarHtmlMidiaSinal(item, compacto = false) {
+            // Se a mídia for um arquivo de vídeo (.mp4, .webm, .ogg)
+            if (item.midiaUrl && item.midiaUrl.match(/\.(mp4|webm|ogg)$/i)) {
+                return `
+                    <div class="w-full aspect-video bg-[#3B4CCA] rounded-xl overflow-hidden flex items-center justify-center relative border border-blue-100">
+                        <video autoplay loop muted playsinline class="w-full h-full object-contain">
+                            <source src="${item.midiaUrl}" type="video/mp4" onerror="aplicarFallbackMidia(this.parentElement, ${compacto})">
+                        </video>
+                    </div>
+                `;
+            }
+
+            // Se a mídia for uma imagem ou GIF (ex: videos/junho.gif)
+            if (item.midiaUrl && item.midiaUrl.trim() !== "") {
+                return `
+                    <div class="w-full aspect-video bg-[#3B4CCA] rounded-xl overflow-hidden flex items-center justify-center border border-blue-100">
+                        <img src="${item.midiaUrl}" alt="Sinal em Libras de ${item.nome}" class="w-full h-full object-contain"
+                             onerror="aplicarFallbackMidia(this, ${compacto})">
+                    </div>
+                `;
+            }
+
+            // Cartão visual estilizado padrão enquanto o arquivo não for adicionado
+            return criarHtmlPlaceholderSinal(compacto);
+        }
+
+        // =========================================================================
+        // MECÂNICA 1: ASSOCIAÇÃO (TOQUE PARA CONECTAR PARES)
+        // =========================================================================
+        function renderizarTabuleiroAssociacao(fase, container) {
+            // Embaralha apenas a coluna da direita (palavras em português)
+            if (!fase._palavrasEmbaralhadas) {
+                fase._palavrasEmbaralhadas = embaralharArray([...fase.itens]);
+            }
+
+            const grid = document.createElement("div");
+            grid.className = "grid grid-cols-2 gap-3 items-stretch";
+
+            // Coluna Esquerda: Cartões de Sinais em Libras
+            const colSinais = document.createElement("div");
+            colSinais.className = "flex flex-col gap-2.5";
+            colSinais.innerHTML = `<span class="text-[11px] font-bold uppercase tracking-wider text-center text-[#004A8D] pb-0.5">Sinal em Libras</span>`;
+
+            fase.itens.forEach(item => {
+                const jaEncontrado = estado.paresEncontrados.includes(item.id);
+                const selecionado = estado.sinalSelecionado === item.id;
+
+                const btn = document.createElement("button");
+                btn.id = `sinal-${item.id}`;
+                btn.disabled = jaEncontrado;
+                btn.onclick = () => selecionarSinal(item.id);
+                btn.className = `game-card bg-white border-2 rounded-2xl p-2.5 flex flex-col items-center justify-between gap-1.5 shadow-xs ${
+                    jaEncontrado ? "card-matched" : selecionado ? "card-selected" : "border-[#D0E2F5] hover:border-[#0072CE]"
+                }`;
+
+                const rotuloHtml = estado.mostrarRotulos
+                    ? `<span class="text-xs font-bold text-slate-700">${item.nome}</span>`
+                    : `<span class="text-[11px] font-medium text-slate-400 italic">Sinal oculto</span>`;
+
+                btn.innerHTML = `
+                    ${criarHtmlMidiaSinal(item, true)}
+                    ${rotuloHtml}
+                `;
+                colSinais.appendChild(btn);
+            });
+
+            // Coluna Direita: Cartões com os Nomes (Dias ou Meses)
+            const colPalavras = document.createElement("div");
+            colPalavras.className = "flex flex-col gap-2.5";
+            colPalavras.innerHTML = `<span class="text-[11px] font-bold uppercase tracking-wider text-center text-[#0072CE] pb-0.5">Português</span>`;
+
+            fase._palavrasEmbaralhadas.forEach(item => {
+                const jaEncontrado = estado.paresEncontrados.includes(item.id);
+                const selecionado = estado.diaSelecionado === item.id;
+
+                const btn = document.createElement("button");
+                btn.id = `palavra-${item.id}`;
+                btn.disabled = jaEncontrado;
+                btn.onclick = () => selecionarPalavra(item.id);
+                btn.className = `game-card flex-1 min-h-[76px] bg-white border-2 rounded-2xl px-3 py-3 flex items-center justify-center text-center shadow-xs ${
+                    jaEncontrado ? "card-matched" : selecionado ? "card-selected" : "border-[#D0E2F5] hover:border-[#0072CE]"
+                }`;
+
+                btn.innerHTML = `
+                    <span class="font-extrabold text-sm sm:text-base text-[#004A8D]">${item.nome}</span>
+                `;
+                colPalavras.appendChild(btn);
+            });
+
+            grid.appendChild(colSinais);
+            grid.appendChild(colPalavras);
+            container.appendChild(grid);
+        }
+
+        function selecionarSinal(id) {
+            if (estado.paresEncontrados.includes(id)) return;
+            estado.sinalSelecionado = (estado.sinalSelecionado === id) ? null : id;
+            verificarTentativaAssociacao();
+        }
+
+        function selecionarPalavra(id) {
+            if (estado.paresEncontrados.includes(id)) return;
+            estado.diaSelecionado = (estado.diaSelecionado === id) ? null : id;
+            verificarTentativaAssociacao();
+        }
+
+        function verificarTentativaAssociacao() {
+            renderizarFaseAtual();
+
+            if (estado.sinalSelecionado && estado.diaSelecionado) {
+                const fase = FASES[estado.faseAtualIndex];
+
+                if (estado.sinalSelecionado === estado.diaSelecionado) {
+                    // ACERTOU O PAR!
+                    const itemAcertado = fase.itens.find(i => i.id === estado.sinalSelecionado);
+                    estado.paresEncontrados.push(estado.sinalSelecionado);
+                    estado.pontuacao += 20;
+                    atualizarPlacar();
+
+                    // Exibe dica rápida de como fazer o sinal
+                    const banner = document.getElementById("inline-tip-banner");
+                    document.getElementById("inline-tip-title").textContent = `Muito bem! Sinal de ${itemAcertado.nome}:`;
+                    document.getElementById("inline-tip-text").textContent = itemAcertado.dicaSinal;
+                    banner.classList.remove("hidden");
+
+                    estado.sinalSelecionado = null;
+                    estado.diaSelecionado = null;
+                    renderizarFaseAtual();
+
+                    // Verifica se completou todos os pares da fase
+                    if (estado.paresEncontrados.length === fase.itens.length) {
+                        delete fase._palavrasEmbaralhadas;
+                        setTimeout(() => abrirModalFaseConcluida(fase), 650);
+                    }
+                } else {
+                    // ERROU O PAR
+                    const cardSinal = document.getElementById(`sinal-${estado.sinalSelecionado}`);
+                    const cardPalavra = document.getElementById(`palavra-${estado.diaSelecionado}`);
+
+                    if (cardSinal) cardSinal.classList.add("card-error", "animate-error");
+                    if (cardPalavra) cardPalavra.classList.add("card-error", "animate-error");
+
+                    estado.pontuacao = Math.max(0, estado.pontuacao - 5);
+                    atualizarPlacar();
+
+                    setTimeout(() => {
+                        estado.sinalSelecionado = null;
+                        estado.diaSelecionado = null;
+                        renderizarFaseAtual();
+                    }, 550);
+                }
+            }
+        }
+
+        // =========================================================================
+        // MECÂNICA 2: ORDEM CRONOLÓGICA (TOCAR PARA ORDENAR)
+        // =========================================================================
+        function renderizarTabuleiroOrdem(fase, container) {
+            const wrapper = document.createElement("div");
+            wrapper.className = "space-y-4";
+
+            // Área de Slots Ordenados (1º, 2º, 3º...)
+            const slotsBox = document.createElement("div");
+            slotsBox.className = "bg-white rounded-2xl p-3.5 border border-[#D0E2F5] shadow-xs space-y-2";
+            slotsBox.innerHTML = `
+                <div class="flex items-center justify-between">
+                    <span class="text-xs font-bold text-[#004A8D]">Sua Sequência Cronológica:</span>
+                    <span class="text-[11px] text-slate-500">${estado.sequenciaUsuario.length} de ${fase.itens.length}</span>
+                </div>
+            `;
+
+            const slotsGrid = document.createElement("div");
+            slotsGrid.className = "grid grid-cols-2 sm:grid-cols-3 gap-2";
+
+            fase.itens.forEach((_, index) => {
+                const itemColocado = estado.sequenciaUsuario[index];
+                const slot = document.createElement("button");
+
+                if (itemColocado) {
+                    slot.onclick = () => removerDaSequencia(index);
+                    slot.className = "game-card bg-[#E0F0FF] border-2 border-[#0072CE] rounded-xl p-2 flex items-center justify-between text-left";
+                    slot.innerHTML = `
+                        <div class="flex items-center gap-2 overflow-hidden">
+                            <span class="w-5 h-5 rounded-full bg-[#004A8D] text-white text-[11px] font-bold flex items-center justify-center shrink-0">${index + 1}</span>
+                            <span class="text-xs font-bold text-[#004A8D] truncate">${itemColocado.nome}</span>
+                        </div>
+                        <i data-lucide="x" class="w-3.5 h-3.5 text-[#0072CE] shrink-0"></i>
+                    `;
+                } else {
+                    slot.disabled = true;
+                    slot.className = "bg-slate-50 border border-dashed border-slate-300 rounded-xl p-2.5 flex items-center gap-2 text-slate-400";
+                    slot.innerHTML = `
+                        <span class="w-5 h-5 rounded-full bg-slate-200 text-slate-500 text-[11px] font-bold flex items-center justify-center shrink-0">${index + 1}</span>
+                        <span class="text-[11px] font-medium">Posição ${index + 1}º</span>
+                    `;
+                }
+                slotsGrid.appendChild(slot);
+            });
+
+            slotsBox.appendChild(slotsGrid);
+            wrapper.appendChild(slotsBox);
+
+            // Banco de Cartões de Sinais Disponíveis para Selecionar
+            const poolTitle = document.createElement("p");
+            poolTitle.className = "text-xs font-bold text-slate-600 px-1";
+            poolTitle.textContent = "Toque nos sinais abaixo na ordem correta:";
+            wrapper.appendChild(poolTitle);
+
+            const poolGrid = document.createElement("div");
+            poolGrid.className = "grid grid-cols-2 sm:grid-cols-3 gap-2.5";
+
+            estado.itensEmbaralhados.forEach(item => {
+                const jaUsado = estado.sequenciaUsuario.some(s => s.id === item.id);
+                const card = document.createElement("button");
+                card.disabled = jaUsado;
+                card.onclick = () => adicionarNaSequencia(item);
+
+                card.className = `game-card bg-white border-2 rounded-2xl p-2.5 flex flex-col items-center gap-1.5 shadow-xs ${
+                    jaUsado ? "opacity-35 border-slate-200 bg-slate-100 cursor-default" : "border-[#D0E2F5] hover:border-[#0072CE]"
+                }`;
+
+                const rotuloHtml = estado.mostrarRotulos
+                    ? `<span class="text-xs font-bold text-slate-800">${item.nome}</span>`
+                    : `<span class="text-[11px] font-medium text-slate-400 italic">Sinal</span>`;
+
+                card.innerHTML = `
+                    ${criarHtmlMidiaSinal(item, true)}
+                    ${rotuloHtml}
+                `;
+                poolGrid.appendChild(card);
+            });
+
+            wrapper.appendChild(poolGrid);
+
+            // Botão de Verificar Ordem (aparece quando todos os slots estão preenchidos)
+            if (estado.sequenciaUsuario.length === fase.itens.length) {
+                const btnVerificar = document.createElement("button");
+                btnVerificar.id = "btn-verificar-ordem";
+                btnVerificar.onclick = verificarOrdemCronologica;
+                btnVerificar.className = "w-full py-3.5 px-5 bg-[#004A8D] hover:bg-[#00386B] text-white font-bold text-sm rounded-2xl shadow-md flex items-center justify-center gap-2 animate-fade-in";
+                btnVerificar.innerHTML = `
+                    <i data-lucide="check-circle-2" class="w-5 h-5"></i>
+                    <span>Verificar Sequência</span>
+                `;
+                wrapper.appendChild(btnVerificar);
+            }
+
+            container.appendChild(wrapper);
+        }
+
+        function adicionarNaSequencia(item) {
+            const fase = FASES[estado.faseAtualIndex];
+            if (estado.sequenciaUsuario.length < fase.itens.length) {
+                estado.sequenciaUsuario.push(item);
+                renderizarFaseAtual();
+            }
+        }
+
+        function removerDaSequencia(index) {
+            estado.sequenciaUsuario.splice(index, 1);
+            renderizarFaseAtual();
+        }
+
+        function verificarOrdemCronologica() {
+            const fase = FASES[estado.faseAtualIndex];
+            const estaCorreto = estado.sequenciaUsuario.every((item, idx) => item.id === fase.itens[idx].id);
+
+            if (estaCorreto) {
+                estado.pontuacao += 50;
+                atualizarPlacar();
+                abrirModalFaseConcluida(fase);
+            } else {
+                estado.pontuacao = Math.max(0, estado.pontuacao - 10);
+                atualizarPlacar();
+
+                const banner = document.getElementById("inline-tip-banner");
+                document.getElementById("inline-tip-title").textContent = "Ops! A ordem ainda não está certa.";
+                document.getElementById("inline-tip-text").textContent = "Toque nos itens selecionados acima para removê-los e reorganize na sequência do calendário.";
+                banner.classList.remove("hidden");
+
+                const btn = document.getElementById("btn-verificar-ordem");
+                if (btn) {
+                    btn.classList.remove("bg-[#004A8D]");
+                    btn.classList.add("bg-red-600", "animate-error");
+                }
+            }
+        }
+
+        // =========================================================================
+        // MODAL EDUCATIVO E TRANSIÇÃO DE FASES
+        // =========================================================================
+        function abrirModalFaseConcluida(fase) {
+            document.getElementById("modal-phase-name").textContent = `Fase ${fase.numero}: ${fase.titulo}`;
+            document.getElementById("modal-dica-texto").textContent = fase.dicaFase;
+            document.getElementById("modal-curiosidade-texto").textContent = fase.curiosidade;
+
+            const btnNext = document.getElementById("btn-next-phase");
+            if (estado.faseAtualIndex < FASES.length - 1) {
+                btnNext.querySelector("span").textContent = "Ir para Próxima Fase";
+            } else {
+                btnNext.querySelector("span").textContent = "Ver Resultado Final";
+            }
+
+            document.getElementById("feedback-modal").classList.remove("hidden");
+            lucide.createIcons();
+        }
+
+        function avancarFase() {
+            document.getElementById("feedback-modal").classList.add("hidden");
+
+            if (estado.faseAtualIndex < FASES.length - 1) {
+                carregarFase(estado.faseAtualIndex + 1);
+            } else {
+                exibirTelaFinal();
+            }
+        }
+
+        function exibirTelaFinal() {
+            document.getElementById("screen-game").classList.add("hidden");
+            document.getElementById("progress-container").classList.add("hidden");
+            document.getElementById("screen-end").classList.remove("hidden");
+
+            document.getElementById("final-score").textContent = estado.pontuacao;
+
+            const listaCuriosidades = document.getElementById("summary-curiosities");
+            listaCuriosidades.innerHTML = FASES.map(f => `<li>${f.curiosidade}</li>`).join("");
+
+            lucide.createIcons();
+        }
+
+        // Utilitário para embaralhar listas (Fisher-Yates)
+        function embaralharArray(array) {
+            for (let i = array.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [array[i], array[j]] = [array[j], array[i]];
+            }
+            return array;
+        }
+    </script>
+</body>
+</html>
